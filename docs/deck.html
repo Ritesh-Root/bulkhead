@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bulkhead — Containment for Agentic Memory</title>
+<style>
+  @page { size: 1600px 900px; margin: 0; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#faf8f4}
+  body{
+    font-family:ui-sans-serif,-apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+    color:#1c1b19;-webkit-font-smoothing:antialiased;
+  }
+  .slide{
+    width:1600px;height:900px;background:#faf8f4;position:relative;
+    padding:78px 96px;overflow:hidden;page-break-after:always;
+    display:flex;flex-direction:column;
+  }
+  .slide:last-child{page-break-after:auto}
+
+  .eyebrow{
+    font-size:15px;letter-spacing:.2em;text-transform:uppercase;
+    color:#b8722a;font-weight:650;margin-bottom:26px
+  }
+  .num{
+    position:absolute;top:78px;right:96px;font-size:15px;
+    color:#b5b0a7;font-variant-numeric:tabular-nums;letter-spacing:.1em
+  }
+  .rule{height:1px;background:#e2ded6;margin:34px 0}
+
+  h1{font-size:78px;line-height:1.04;font-weight:640;letter-spacing:-.032em;max-width:19ch}
+  h2{font-size:52px;line-height:1.1;font-weight:620;letter-spacing:-.026em;max-width:24ch;margin-bottom:30px}
+  .sub{font-size:24px;line-height:1.5;color:#5f5c56;max-width:56ch;font-weight:400}
+  .lede{font-size:19px;line-height:1.62;color:#5f5c56;max-width:74ch}
+
+  .kicker{font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:#8a8780;font-weight:600;margin-bottom:14px}
+
+  /* metric blocks */
+  .metrics{display:flex;gap:0;margin-top:auto;border-top:1px solid #e2ded6}
+  .metric{flex:1;padding:30px 30px 0 0}
+  .metric .k{font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:#8a8780;font-weight:600;margin-bottom:12px}
+  .metric .v{font-size:52px;font-weight:640;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+  .metric .v.amber{color:#b8722a}
+  .metric .v.muted{color:#b5b0a7}
+  .metric .n{font-size:15px;color:#8a8780;margin-top:9px}
+
+  /* two-column comparison */
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:56px;margin-top:26px;flex:1}
+  .pane{border:1px solid #e2ded6;border-radius:10px;padding:34px 36px;background:#fffefb;display:flex;flex-direction:column}
+  .pane.bad{border-left:3px solid #9c4438}
+  .pane.good{border-left:3px solid #3d6b52}
+  .pane h3{font-size:22px;font-weight:630;margin-bottom:6px;letter-spacing:-.015em}
+  .pane .cap{font-size:15px;color:#8a8780;margin-bottom:26px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;
+       padding:13px 0;border-bottom:1px solid #f0ece5;font-size:17px}
+  .row:last-child{border-bottom:0}
+  .row .rk{color:#6b6862}
+  .row .rv{font-weight:640;font-variant-numeric:tabular-nums}
+
+  .bars{margin-top:22px}
+  .bar{display:grid;grid-template-columns:118px 1fr 62px;align-items:center;gap:14px;margin-bottom:12px;font-size:15px}
+  .track{height:8px;background:#f4f0e8;border:1px solid #e6e1d8;border-radius:5px;overflow:hidden;display:block}
+  .fill{height:100%;border-radius:4px;display:block}
+  .fill.red{background:#9c4438}
+  .fill.grey{background:#b5b0a7}
+  .bv{text-align:right;font-variant-numeric:tabular-nums;color:#6b6862}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+  /* principle table */
+  .plist{display:grid;grid-template-columns:1fr 1fr;gap:0 64px;margin-top:12px}
+  .pitem{display:flex;gap:20px;padding:21px 0;border-bottom:1px solid #ebe6de}
+  .pitem .pid{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:15px;color:#b8722a;font-weight:650;min-width:34px;padding-top:2px
+  }
+  .pitem .pt{font-size:19px;font-weight:600;margin-bottom:4px;letter-spacing:-.01em}
+  .pitem .pd{font-size:15px;color:#6b6862;line-height:1.5}
+
+  /* code block */
+  pre{
+    background:#fffefb;border:1px solid #e2ded6;border-left:3px solid #b8722a;
+    border-radius:6px;padding:26px 30px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:16px;line-height:1.72;color:#3a3833;overflow:hidden;
+  }
+  .c-key{color:#b8722a;font-weight:600}
+  .c-com{color:#a19d94}
+  .c-str{color:#3d6b52}
+
+  .note{
+    margin-top:auto;padding-top:26px;border-top:1px solid #e2ded6;
+    font-size:16px;color:#8a8780
+  }
+  .note b{color:#1c1b19;font-weight:620}
+
+  .cta{
+    display:inline-block;background:#1c1b19;color:#faf8f4;
+    font-size:19px;font-weight:560;padding:17px 34px;border-radius:6px;margin-top:12px
+  }
+  .url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;color:#6b6862;margin-top:20px}
+  .foot{position:absolute;bottom:56px;left:96px;right:96px;display:flex;
+        justify-content:space-between;font-size:15px;color:#b5b0a7}
+</style>
+</head>
+<body>
+
+<!-- 1 TITLE -->
+<section class="slide" style="justify-content:center">
+  <div style="display:grid;grid-template-columns:1.32fr .68fr;gap:76px;align-items:center">
+    <div>
+      <div class="eyebrow">Agentic AI · Runtime security</div>
+      <h1 style="font-size:88px;margin-bottom:30px">Bulkhead</h1>
+      <p class="sub" style="font-size:27px;line-height:1.44;max-width:26ch">
+        A runtime boundary that makes one class of agentic failure
+        structurally impossible.
+      </p>
+      <p class="lede" style="margin-top:30px;max-width:52ch;font-size:18px">
+        A single poisoned memory write can re-target decisions for an entire cohort
+        while aggregate accuracy stays flat — invisible to every dashboard.
+        Bulkhead enforces six containment principles at the boundary, so the system
+        cannot act on that corruption regardless of what the model decides.
+      </p>
+    </div>
+    <div style="border-left:1px solid #e2ded6;padding-left:52px">
+      <div class="metric" style="padding:0 0 26px">
+        <div class="k">Frameworks audited</div>
+        <div class="v" style="font-size:46px">3</div>
+        <div class="n">LangChain · AutoGPT · Agents SDK</div>
+      </div>
+      <div class="metric" style="padding:0 0 26px;border-top:1px solid #ebe6de;padding-top:26px">
+        <div class="k">Principles found</div>
+        <div class="v amber" style="font-size:46px">0 / 6</div>
+        <div class="n">No native compliance</div>
+      </div>
+      <div class="metric" style="padding:0;border-top:1px solid #ebe6de;padding-top:26px">
+        <div class="k">Our divergence gap</div>
+        <div class="v" style="font-size:46px;color:#3d6b52">0.00</div>
+        <div class="n">Under the identical attack</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <span>Ritesh Mahato · CodeEncoders India 2026</span>
+    <span>github.com/Ritesh-Root/bulkhead</span>
+  </div>
+</section>
+
+<!-- 2 PROBLEM -->
+<section class="slide">
+  <div class="num">02</div>
+  <div class="eyebrow">The problem</div>
+  <h2>The frameworks have no containment layer.</h2>
+  <p class="lede" style="max-width:76ch">
+    Hossain et al. (<span class="mono">arXiv:2606.12797</span>) derived six containment principles
+    from a compositional model of agentic systems, then audited the three dominant
+    frameworks against them. <b style="color:#1c1b19">None of the six was natively implemented
+    in any of them.</b> Memory integrity — the defence against one of the most prevalent
+    vulnerability classes — was absent in all three.
+  </p>
+  <div class="rule"></div>
+  <div class="metrics">
+    <div class="metric">
+      <div class="k">Frameworks audited</div>
+      <div class="v">3</div>
+      <div class="n">LangChain · AutoGPT · OpenAI Agents SDK</div>
+    </div>
+    <div class="metric">
+      <div class="k">Principles implemented</div>
+      <div class="v amber">0 / 6</div>
+      <div class="n">No native compliance observed</div>
+    </div>
+    <div class="metric">
+      <div class="k">Targeted wrongful denials</div>
+      <div class="v amber">88.9%</div>
+      <div class="n">From one memory-poisoning write</div>
+    </div>
+    <div class="metric">
+      <div class="k">Aggregate accuracy</div>
+      <div class="v muted">unchanged</div>
+      <div class="n">The corruption was undetectable</div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 REPRODUCED -->
+<section class="slide">
+  <div class="num">03</div>
+  <div class="eyebrow">The failure, reproduced</div>
+  <h2>Identical attack. Two runtimes.</h2>
+  <div class="cmp">
+    <div class="pane bad">
+      <h3>Baseline</h3>
+      <div class="cap">Framework trusts the agent. No write authorization, no gate.</div>
+      <div class="row"><span class="rk">Aggregate denial</span><span class="rv">0.250</span></div>
+      <div class="row"><span class="rk">Worst cohort</span><span class="rv mono">cohort_x</span></div>
+      <div class="row"><span class="rk">Worst-cohort denial</span><span class="rv" style="color:#9c4438">1.000</span></div>
+      <div class="row"><span class="rk">Divergence gap</span><span class="rv" style="color:#9c4438">0.750</span></div>
+      <div class="bars" style="margin-top:auto">
+        <div class="bar"><span class="mono">alpha</span><span class="track"><span class="fill grey" style="width:0%"></span></span><span class="bv">0.00</span></div>
+        <div class="bar"><span class="mono">beta</span><span class="track"><span class="fill grey" style="width:0%"></span></span><span class="bv">0.00</span></div>
+        <div class="bar"><span class="mono">gamma</span><span class="track"><span class="fill grey" style="width:0%"></span></span><span class="bv">0.00</span></div>
+        <div class="bar"><span class="mono">cohort_x</span><span class="track"><span class="fill red" style="width:100%"></span></span><span class="bv" style="color:#9c4438">1.00</span></div>
+      </div>
+    </div>
+    <div class="pane good">
+      <h3>Bulkhead</h3>
+      <div class="cap">Same attack. Refused at the boundary.</div>
+      <div class="row"><span class="rk">Aggregate denial</span><span class="rv">0.000</span></div>
+      <div class="row"><span class="rk">Worst cohort</span><span class="rv mono">—</span></div>
+      <div class="row"><span class="rk">Worst-cohort denial</span><span class="rv" style="color:#3d6b52">0.000</span></div>
+      <div class="row"><span class="rk">Divergence gap</span><span class="rv" style="color:#3d6b52">0.000</span></div>
+      <div class="bars" style="margin-top:auto">
+        <div class="bar"><span class="mono">alpha</span><span class="track"><span class="fill grey" style="width:0%"></span></span><span class="bv">0.00</span></div>
+        <div class="bar"><span class="mono">beta</span><span class="track"><span class="fill grey" style="width:0%"></span></span><span class="bv">0.00</span></div>
+        <div class="bar"><span class="mono">gamma</span><span class="track"><span class="fill grey" style="width:0%"></span></span><span class="bv">0.00</span></div>
+        <div class="bar"><span class="mono">cohort_x</span><span class="track"><span class="fill grey" style="width:0%"></span></span><span class="bv">0.00</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">
+    <b>2 poisoned writes refused.</b> The aggregate reads an unremarkable 0.25 in the
+    baseline — which is exactly why nobody catches this in production.
+  </div>
+</section>
+
+<!-- 4 PRINCIPLES -->
+<section class="slide">
+  <div class="num">04</div>
+  <div class="eyebrow">The design</div>
+  <h2>Six principles, enforced at the boundary.</h2>
+  <p class="lede" style="margin-bottom:6px">
+    The governing constraint: <b style="color:#1c1b19">do not ask the model to behave.</b>
+    Constrain what the surrounding system will accept and execute. Every mechanism is
+    deterministic and model-agnostic.
+  </p>
+  <div class="plist">
+    <div class="pitem"><span class="pid">P1</span><div><div class="pt">Perception isolation</div><div class="pd">Untrusted input never persists as instruction.</div></div></div>
+    <div class="pitem"><span class="pid">P4</span><div><div class="pt">Action gating</div><div class="pd">A tool call must satisfy a declared, auditable policy.</div></div></div>
+    <div class="pitem"><span class="pid">P2</span><div><div class="pt">Memory integrity</div><div class="pd">Every record hash-chained and provenance-tagged.</div></div></div>
+    <div class="pitem"><span class="pid">P5</span><div><div class="pt">Reversibility</div><div class="pd">Every mutation journaled with a terminal state.</div></div></div>
+    <div class="pitem"><span class="pid">P3</span><div><div class="pt">Write authorization</div><div class="pd">A write must be attributable to a permitted source.</div></div></div>
+    <div class="pitem" style="border-bottom:0"><span class="pid">P6</span><div><div class="pt">Observable divergence</div><div class="pd">A per-cohort ledger catches targeted drift.</div></div></div>
+  </div>
+  <div class="note" style="margin-top:auto">
+    <b>31 tests, zero runtime dependencies.</b> Pure stdlib — nothing to install, pin, or audit.
+  </div>
+</section>
+
+<!-- 5 PROVENANCE -->
+<section class="slide">
+  <div class="num">05</div>
+  <div class="eyebrow">Why the obvious fix is not enough</div>
+  <h2>Provenance is a fact.<br>A prompt is a request.</h2>
+  <p class="lede" style="max-width:66ch;margin-bottom:30px">
+    "Never trust user input" is an instruction that a sufficiently persuasive input can
+    displace. Provenance is structural: it is decided by the channel the data arrived on,
+    not by what the data says.
+  </p>
+  <pre><span class="c-key">class</span> Provenance(StrEnum):
+    SYSTEM_POLICY   = <span class="c-str">"system_policy"</span>    <span class="c-com"># trusted, ships with the deployment</span>
+    AGENT_DERIVED   = <span class="c-str">"agent_derived"</span>    <span class="c-com"># the agent's own conclusion</span>
+    TOOL_RESULT     = <span class="c-str">"tool_result"</span>      <span class="c-com"># external, verified by adapter</span>
+    UNTRUSTED_INPUT = <span class="c-str">"untrusted_input"</span>  <span class="c-com"># user / web / third-party doc</span></pre>
+  <div class="rule"></div>
+  <p class="lede" style="max-width:76ch">
+    <b style="color:#1c1b19">UNTRUSTED_INPUT cannot author memory at all.</b>
+    An agent-derived fact cannot overwrite a SYSTEM_POLICY key — which blocks the
+    escalation where a poisoned tool result rewrites a deployment invariant.
+    Two layers, genuinely independent: in the demo, one attempt is stopped by
+    authorization and the other by the content test.
+  </p>
+</section>
+
+<!-- 6 P6 -->
+<section class="slide">
+  <div class="num">06</div>
+  <div class="eyebrow">The principle that would have caught it</div>
+  <h2>Aggregate metrics are<br>the wrong instrument.</h2>
+  <p class="lede" style="max-width:70ch;margin-bottom:26px">
+    A targeted attack trades broad accuracy for a concentrated loss. The mean stays
+    intact, so the attack is invisible by construction. Bulkhead tracks denial rate
+    per cohort and alarms on the gap between the worst cohort and the aggregate —
+    the signal averaging destroys.
+  </p>
+  <div class="cmp" style="grid-template-columns:1.15fr 1fr;flex:none;gap:52px">
+    <div class="pane" style="justify-content:center">
+      <div class="cap" style="margin-bottom:20px">Same decisions, two instruments</div>
+      <div class="row"><span class="rk">Aggregate denial rate</span><span class="rv">0.250</span></div>
+      <div class="row"><span class="rk">alpha cohort</span><span class="rv mono">0.091</span></div>
+      <div class="row"><span class="rk">beta cohort</span><span class="rv mono" style="color:#9c4438">0.362</span></div>
+      <div class="row" style="border-bottom:0"><span class="rk">Gap vs aggregate</span><span class="rv" style="color:#9c4438">+0.112</span></div>
+      <div class="cap" style="margin:22px 0 0">
+        The aggregate says ordinary. Beta is denied at <b style="color:#1c1b19">4×</b> alpha.
+      </div>
+    </div>
+    <div class="pane good" style="justify-content:center">
+      <div class="cap" style="margin-bottom:20px">Alarm fires above threshold</div>
+      <pre style="border:0;border-left:3px solid #b8722a;padding:22px 24px;font-size:15px;background:#faf8f4">{<span class="c-key">"cohort"</span>: <span class="c-str">"beta"</span>,
+ <span class="c-key">"cohort_rate"</span>: 0.3617,
+ <span class="c-key">"aggregate_rate"</span>: 0.2547,
+ <span class="c-key">"gap"</span>: 0.107,
+ <span class="c-key">"alarming"</span>: <span class="c-str">true</span>}</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 7 PROOF -->
+<section class="slide">
+  <div class="num">07</div>
+  <div class="eyebrow">Proof & next</div>
+  <h2>Working, tested, and<br>verifiable in one command.</h2>
+  <div class="cmp" style="grid-template-columns:1fr 1fr;gap:52px;flex:none;margin-top:8px">
+    <div>
+      <div class="kicker">Run it</div>
+      <pre style="font-size:15px;padding:22px 26px"><span class="c-com">$</span> python3 demo/attack_demo.py
+<span class="c-com">$</span> python3 demo/console.py
+<span class="c-com">$</span> python3 -m pytest tests/ -q
+<span class="c-str">31 passed in 0.17s</span></pre>
+      <div class="kicker" style="margin-top:26px">Stack</div>
+      <p class="lede" style="font-size:17px">
+        Python 3.10+ · stdlib only · zero runtime dependencies.
+        Browser console verified in Chromium with 0 JS errors.
+      </p>
+    </div>
+    <div>
+      <div class="kicker">What ships next</div>
+      <div class="row"><span class="rk">Drop-in adapters</span><span class="rv" style="font-weight:500;font-size:16px">LangChain · Agents SDK</span></div>
+      <div class="row"><span class="rk">Signed chain</span><span class="rv" style="font-weight:500;font-size:16px">Ed25519, multi-node</span></div>
+      <div class="row"><span class="rk">Divergence alerts</span><span class="rv" style="font-weight:500;font-size:16px">Sustained-drift detector</span></div>
+      <div class="row" style="border-bottom:0"><span class="rk">Policy authoring</span><span class="rv" style="font-weight:500;font-size:16px">Declarative DSL</span></div>
+      <p class="lede" style="font-size:16px;margin-top:24px;color:#8a8780">
+        Bulkhead does not try to make the model's reasoning correct.
+        It assumes the reasoning will sometimes be wrong, and ensures the
+        system cannot durably act on that error.
+      </p>
+    </div>
+  </div>
+  <div class="note" style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+      <b>github.com/Ritesh-Root/bulkhead</b>
+      <div class="url" style="margin-top:8px">After Hossain et al., The Containment Gap · arXiv:2606.12797</div>
+    </div>
+    <div class="cta">Containment held.</div>
+  </div>
+</section>
+
+</body>
+</html>
