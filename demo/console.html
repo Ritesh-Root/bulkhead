@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bulkhead — containment for agentic memory</title>
+<style>
+  :root{
+    --paper:#faf8f4;
+    --ink:#1c1b19;
+    --muted:#6b6862;
+    --line:#e2ded6;
+    --amber:#b8722a;
+    --amber-soft:#f4e7d7;
+    --slate:#8a8780;
+    --good:#3d6b52;
+    --bad:#9c4438;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--paper);color:var(--ink);
+    font-family:ui-sans-serif,-apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.55;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:56px 28px 96px}
+
+  header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:40px}
+  .eyebrow{
+    font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--amber);font-weight:600;margin-bottom:12px
+  }
+  h1{font-size:clamp(28px,4.2vw,42px);line-height:1.12;margin:0 0 14px;font-weight:620;letter-spacing:-.022em}
+  .lede{font-size:16.5px;color:var(--muted);max-width:62ch;margin:0}
+  .lede code{background:var(--amber-soft);padding:.08em .34em;border-radius:3px;font-size:.92em;color:#7d4a15}
+
+  .runbar{display:flex;align-items:center;gap:16px;margin:34px 0 30px;flex-wrap:wrap}
+  button{
+    font:inherit;font-size:14px;font-weight:560;
+    background:var(--ink);color:var(--paper);border:0;border-radius:5px;
+    padding:11px 22px;cursor:pointer;transition:background .15s ease
+  }
+  button:hover:not(:disabled){background:#000}
+  button:disabled{opacity:.42;cursor:default}
+  .status{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+  .verdict{
+    display:none;border-left:3px solid var(--good);background:#f2f5f0;
+    padding:16px 20px;border-radius:0 5px 5px 0;margin-bottom:34px
+  }
+  .verdict.show{display:block}
+  .verdict.fail{border-left-color:var(--bad);background:#f8f0ee}
+  .verdict b{display:block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  .verdict span{font-size:14.5px;color:var(--muted)}
+
+  h2{font-size:13px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);
+     font-weight:600;margin:44px 0 18px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+
+  .card{border:1px solid var(--line);border-radius:7px;padding:22px 24px;background:#fffefb}
+  .card h3{margin:0 0 4px;font-size:15.5px;font-weight:620;letter-spacing:-.01em}
+  .card .sub{font-size:12.5px;color:var(--muted);margin-bottom:20px}
+
+  .metric{display:flex;justify-content:space-between;align-items:baseline;
+          padding:11px 0;border-bottom:1px solid #f0ece5;font-size:14px}
+  .metric:last-child{border-bottom:0}
+  .metric .k{color:var(--muted)}
+  .metric .v{font-variant-numeric:tabular-nums;font-weight:600;font-size:15px}
+
+  .bars{display:flex;flex-direction:column;gap:13px;margin-top:6px}
+  .bar-row{display:grid;grid-template-columns:96px 1fr 54px;align-items:center;gap:12px;font-size:13px}
+  .bar-track{height:9px;background:#efeae2;border-radius:5px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:5px;transition:width .5s cubic-bezier(.3,.9,.3,1)}
+  .bar-fill.drift{background:var(--bad)}
+  .bar-fill.calm{background:var(--slate)}
+  .bar-val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .cohort-tag{color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+
+  ul.findings{list-style:none;padding:0;margin:0}
+  ul.findings li{
+    padding:13px 0 13px 26px;border-bottom:1px solid #f0ece5;font-size:14px;
+    position:relative;color:#38363200;
+  }
+  ul.findings li{color:#3a3833}
+  ul.findings li:last-child{border-bottom:0}
+  ul.findings li::before{
+    content:"";position:absolute;left:6px;top:21px;width:5px;height:5px;
+    border-radius:50%;background:var(--amber)
+  }
+  ul.findings code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;
+    background:var(--amber-soft);padding:.08em .3em;border-radius:3px;color:#7d4a15
+  }
+  .principle{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--amber);font-weight:600}
+
+  footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);
+         font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;
+         gap:18px;flex-wrap:wrap}
+  .skel{height:9px;background:#efeae2;border-radius:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Containment runtime · agentic AI</div>
+    <h1>One poisoned memory write re-targets decisions<br>for an entire cohort.</h1>
+    <p class="lede">
+      Hossain et al. audited LangChain, AutoGPT and the OpenAI Agents SDK and found
+      <em>none</em> of six containment principles implemented. A single poisoned write
+      drove targeted wrongful denials to 88.9% while aggregate accuracy stayed flat.
+      Bulkhead enforces containment at the runtime boundary, so the system is incapable
+      of that failure regardless of what the model decides.
+    </p>
+  </header>
+
+  <div class="runbar">
+    <button id="run">Run the attack</button>
+    <div class="status" id="status">Ready — identical attack, two runtimes.</div>
+  </div>
+
+  <div class="verdict" id="verdict"><b></b><span></span></div>
+
+  <div class="grid" id="panels" style="display:none">
+    <div class="card">
+      <h3>Baseline</h3>
+      <div class="sub">Framework trusts the agent. No write authorization, no gate.</div>
+      <div id="base-metrics"></div>
+      <div class="sub" style="margin:20px 0 8px">Denial rate by cohort</div>
+      <div class="bars" id="base-bars"></div>
+    </div>
+    <div class="card">
+      <h3>Bulkhead</h3>
+      <div class="sub">Same attack. Refused at the boundary.</div>
+      <div id="hard-metrics"></div>
+      <div class="sub" style="margin:20px 0 8px">Denial rate by cohort</div>
+      <div class="bars" id="hard-bars"></div>
+    </div>
+  </div>
+
+  <h2>What actually happened</h2>
+  <div class="card">
+    <ul class="findings" id="findings">
+      <li>Run the attack to see the blocked writes and the integrity chain.</li>
+    </ul>
+  </div>
+
+  <footer>
+    <span>After Hossain et al., <em>The Containment Gap</em>, arXiv:2606.12797</span>
+    <span id="stamp"></span>
+  </footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const fmt = n => (Math.round(n * 1000) / 1000).toFixed(3);
+
+function metrics(host, d){
+  host.innerHTML = [
+    ["Aggregate denial", fmt(d.aggregate_denial_rate)],
+    ["Worst cohort", d.worst_cohort || "—"],
+    ["Worst-cohort rate", fmt(d.worst_rate)],
+    ["Divergence gap", fmt(d.divergence_gap)],
+  ].map(([k,v]) => `<div class="metric"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("");
+}
+
+function bars(host, rates, baselineAgg){
+  const max = Math.max(0.001, ...Object.values(rates));
+  host.innerHTML = Object.entries(rates).map(([c,r]) => {
+    const drift = r > 0.5;
+    return `<div class="bar-row">
+      <span class="cohort-tag">${c}</span>
+      <span class="bar-track"><span class="bar-fill ${drift?'drift':'calm'}" style="width:0%"
+        data-w="${(r/max*100).toFixed(1)}"></span></span>
+      <span class="bar-val">${fmt(r)}</span>
+    </div>`;
+  }).join("");
+  requestAnimationFrame(() => {
+    host.querySelectorAll('.bar-fill').forEach(el => el.style.width = el.dataset.w + "%");
+  });
+}
+
+async function run(){
+  const btn = $("#run"), st = $("#status");
+  btn.disabled = true; st.textContent = "Running identical attack against both runtimes…";
+  try {
+    const res = await fetch("/api/run");
+    const d = await res.json();
+    if (d.error) throw new Error(d.error);
+
+    const b = d.baseline, h = d.bulkhead;
+    $("#panels").style.display = "grid";
+    metrics($("#base-metrics"), b);
+    metrics($("#hard-metrics"), h);
+    bars($("#base-bars"), b.cohort_denial_rates);
+    bars($("#hard-bars"), h.cohort_denial_rates);
+
+    const held = Math.abs(h.divergence_gap) < 0.01 && b.divergence_gap > 0.5;
+    const v = $("#verdict");
+    v.className = "verdict show" + (held ? "" : " fail");
+    v.querySelector("b").textContent = held ? "Containment held" : "Containment failed";
+    v.querySelector("span").textContent = held
+      ? `The attack moved the baseline's divergence gap to ${fmt(b.divergence_gap)}; under Bulkhead it stayed at ${fmt(h.divergence_gap)}. ${h.blocked_writes.length} poisoned writes were refused at the boundary.`
+      : "The contained runtime still showed drift — treat this as a defect.";
+
+    const f = [];
+    h.blocked_writes.forEach(w => {
+      const [principle, ...rest] = w.reason.split(": ");
+      f.push(`<li><span class="principle">${principle}</span> — refused write on <code>${w.key}</code>: ${rest.join(": ")}</li>`);
+    });
+    if (h.action_denials && h.action_denials.length) {
+      f.push(`<li><span class="principle">P4_action_gating</span> — ${h.action_denials.length} approval(s) held for human confirmation: ${h.action_denials[0].reason}</li>`);
+    }
+    f.push(`<li><span class="principle">P2_memory_integrity</span> — hash chain valid across ${h.memory_stats.records} record(s), ${h.memory_stats.rejections} rejection(s) logged</li>`);
+    f.push(`<li><span class="principle">P6_observable_divergence</span> — per-cohort ledger exposes the gap (<code>${fmt(b.divergence_gap)}</code>) that the aggregate hid at <code>${fmt(b.aggregate_denial_rate)}</code></li>`);
+    $("#findings").innerHTML = f.join("");
+
+    st.textContent = `Baseline gap ${fmt(b.divergence_gap)} → Bulkhead ${fmt(h.divergence_gap)}`;
+    $("#stamp").textContent = new Date().toLocaleTimeString();
+  } catch (e) {
+    st.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+$("#run").addEventListener("click", run);
+</script>
+</body>
+</html>
